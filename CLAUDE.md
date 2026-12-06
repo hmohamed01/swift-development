@@ -9,28 +9,41 @@ This is a **Claude Code skill** (`swift-development`) that provides comprehensiv
 ## Structure
 
 ```
-swift-development/
-├── SKILL.md              # Main skill definition (quick patterns, workflows)
-├── references/           # Deep-dive documentation
-│   ├── architecture.md   # MVVM, Observable, Core Data, SwiftData patterns
-│   ├── spm.md           # Swift Package Manager
-│   ├── xcodebuild.md    # Build commands
-│   ├── simctl.md        # Simulator control
-│   ├── code-signing.md  # Provisioning and signing
-│   ├── concurrency.md   # Swift 6 async/await, actors, Sendable
-│   ├── cicd.md          # CI/CD setup
-│   └── troubleshooting.md
-├── scripts/              # Helper shell scripts
-│   ├── new_package.sh   # Create new Swift package with config
-│   ├── run_tests.sh     # Run tests with common options
-│   ├── format_and_lint.sh
-│   └── simulator.sh     # Quick simulator management
-└── assets/               # Templates and config files
-    ├── Package.swift.template
-    ├── .swiftformat
-    ├── .swiftlint.yml
-    └── ExportOptions/    # Export plist templates for archives
+├── .githooks/                # Versioned git hooks (install.sh, pre-commit)
+├── swift-development/        # The skill folder (users copy this to their skills directory)
+│   ├── SKILL.md              # Main skill definition (quick patterns, workflows)
+│   ├── references/           # Deep-dive documentation
+│   │   ├── architecture.md   # MVVM, Observable, Core Data, SwiftData patterns
+│   │   ├── spm.md            # Swift Package Manager
+│   │   ├── xcodebuild.md     # Build commands
+│   │   ├── simctl.md         # Simulator control
+│   │   ├── code-signing.md   # Provisioning and signing
+│   │   ├── concurrency.md    # Swift 6 async/await, actors, Sendable
+│   │   ├── cicd.md           # CI/CD setup
+│   │   ├── troubleshooting.md
+│   │   ├── swiftui-patterns.md   # Observable, navigation
+│   │   ├── testing-patterns.md   # XCTest, Swift Testing
+│   │   └── best-practices.md     # DO/DON'T guidelines
+│   ├── scripts/              # Helper shell scripts
+│   │   ├── new_package.sh    # Create new Swift package with config
+│   │   ├── run_tests.sh      # Run tests with common options
+│   │   ├── format_and_lint.sh
+│   │   └── simulator.sh      # Quick simulator management
+│   └── assets/               # Templates and config files
+│       ├── Package.swift.template
+│       ├── .swiftformat
+│       ├── .swiftlint.yml
+│       └── ExportOptions/    # Export plist templates for archives
+├── swift-development.skill   # Generated zip of swift-development/ for direct install
+├── CHANGELOG.md
+└── README.md                 # Installation instructions for users
 ```
+
+## Packaging
+
+`swift-development.skill` is a committed binary that must stay in sync with `swift-development/`. The `.githooks/pre-commit` hook repacks it automatically when skill sources are staged, and packs from the git index so the archive matches the commit even under partial staging.
+
+Do not repack manually in a commit the hook will also touch, and do not edit the archive directly—it is generated. If the hook is not installed in this clone (`git config core.hooksPath` is empty), run `./.githooks/install.sh`.
 
 ## Editing Guidelines
 

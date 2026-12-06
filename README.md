@@ -9,7 +9,17 @@ A Claude Code skill for comprehensive Swift iOS/macOS development. Provides patt
 
 ## Installation
 
-Copy the skill to your Claude skills directory:
+### From the package (recommended)
+
+`swift-development.skill` is a zip archive with a top-level `swift-development/` folder, so extract it into the `skills` directory itself rather than into a subfolder named for the skill:
+
+```bash
+mkdir -p ~/.claude/skills && unzip swift-development.skill -d ~/.claude/skills/
+```
+
+### From source
+
+Copy the skill folder from a clone of this repository:
 
 ```bash
 cp -r swift-development ~/.claude/skills/
@@ -120,6 +130,39 @@ xcrun simctl list devices      # List devices
 xcrun simctl boot "iPhone 15"  # Boot simulator
 xcrun simctl install booted ./App.app  # Install app
 ```
+
+## Skill Development
+
+`swift-development.skill` is a committed binary, so it goes stale the moment a source file is
+committed without repacking. A versioned pre-commit hook closes that gap. Run once per
+clone:
+
+```bash
+./.githooks/install.sh
+```
+
+That sets `core.hooksPath` to the tracked `.githooks/` directory — git does not clone
+`.git/hooks`, so a hook only survives if it is committed and pointed at explicitly.
+
+The hook repacks `swift-development.skill` **only when something under `swift-development/`
+is staged**, and packs from the git index rather than the working tree — so the archive
+always matches the commit, even under partial staging (`git add -p`). Commits that touch
+only the README or changelog leave the archive untouched.
+
+```
+$ git commit -m "Add Swift Testing parameterized examples"
+pre-commit: repacked swift-development.skill ( 32K)
+```
+
+| Situation | Hook behaviour |
+|-----------|----------------|
+| Staged change under `swift-development/` | Repacks and stages the archive |
+| Only non-skill files staged | Skips; archive untouched |
+| Skill directory deleted | Drops the stale archive from the commit |
+| Symlink staged under `swift-development/` | Blocks the commit, so a link target outside the repo is never packed |
+| `zip` unavailable | Warns and lets the commit proceed |
+
+Bypass once with `git commit --no-verify`. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Acknowledgments
 
