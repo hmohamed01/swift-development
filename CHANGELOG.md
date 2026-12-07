@@ -4,6 +4,73 @@ All notable changes to the swift-development skill are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- SKILL.md "Keep xcodebuild Output Small" section. A raw `xcodebuild test` run prints
+  ~60 KB for a two-test package, more than the whole skill costs to load; `-quiet` for
+  builds and a `✘|error:` filter for tests cut it to a few hundred bytes. The filter keeps
+  failure details because `-quiet` alone hides which tests failed
+- Swift 6.2 isolation settings in `concurrency.md`: default MainActor isolation and
+  approachable concurrency, which new Xcode 26 app projects enable
+
+### Changed
+- SKILL.md body reduced by ~30% (~2,450 to ~1,735 estimated tokens per trigger). Measured
+  across eight typical iOS scenarios, average context per scenario falls from ~4,740 to
+  ~3,810 tokens:
+  - Swift Testing doc URL table moved to `testing-patterns.md`, the only scenario that
+    uses it; it was 48% of SKILL.md
+  - Build, test, and simulator commands repeated across Quick Start, Core Workflows, and
+    Quick Reference merged into one copy each
+  - "Reference Links (for humans)" table removed; WebFetch cannot read those pages
+  - Reference table gains a "Covers" column so Claude loads only the relevant file
+- `swiftui-patterns.md` now holds all view model and navigation patterns, and
+  `architecture.md` holds networking, Keychain, persistence, and Combine. The two files
+  previously duplicated the Observable, ObservableObject, and navigation examples
+- `troubleshooting.md` points to `concurrency.md` and `code-signing.md` instead of
+  repeating their content
+- `run_tests.sh` filters xcodebuild output with the same pattern as SKILL.md instead of
+  xcpretty, which does not understand Swift Testing output
+- `run_tests.sh --xcode` defaults to the booted iOS simulator, then to the first iPhone on
+  the newest installed iOS runtime, and targets it by UDID. It fails with install
+  instructions when no iOS runtime exists
+- CI examples move from `macos-14` with Xcode 15.4 to the `xcode-27` runner with Xcode
+  27.2, the latest production release:
+  - Xcode 27.2 is selected explicitly because the image defaults to 27.1
+  - `xcpretty` replaced with `xcbeautify`; the `xcode-27` image ships only the latter, so
+    the old steps would fail with `command not found`
+  - The matrix pairs each Xcode version with its runner label (`macos-26` for 26.6,
+    `xcode-27` for 27.2), since each image carries a single Xcode major
+  - Simulator destinations pin `iPhone 18 Pro` on iOS 27.2, which the image installs
+  - `actions/checkout` and `actions/upload-artifact` move from v4 to v7. The majors in
+    between change the Node runtime, add opt-in unzipped uploads, and restrict fork
+    checkouts on `pull_request_target`; none affect these examples
+
+### Fixed
+- Simulator examples no longer use `iPhone 15`, which fails wherever that device does not
+  exist. SKILL.md lists available devices first, and the references use `iPhone 17`, which
+  the iOS 26 and 27 runtimes on GitHub's runner images include, with a note to take names
+  from `xcrun simctl list`
+- `run_tests.sh --xcode` exited silently on test failures: `set -e` aborted on
+  `OUTPUT=$(xcodebuild ...)` before the output was printed
+- `simctl.md` had `pbcopy` and `pbpaste` reversed
+- `code-signing.md` used `xcodebuild -downloadAllPlatforms` to "download fresh profiles";
+  it downloads simulator runtimes. Replaced with `-allowProvisioningUpdates`
+- `cicd.md` piped `xcodebuild` into `xcpretty` under GitHub Actions' default shell, which
+  lacks `pipefail`, so failing tests passed CI
+- `concurrency.md` said Swift 6.2 runs `nonisolated async` functions on the caller's actor
+  by default; it is opt-in
+- `testing-patterns.md` said suite properties are shared across tests; each test gets a
+  fresh suite instance
+- Examples that failed to compile in Swift 6 mode: async `@Observable` view model without
+  `@MainActor`, non-Hashable `User` in a `Hashable` route enum, nonisolated view model
+  calling a `@MainActor` coordinator, non-Sendable `shared` singletons, the
+  `NSMergeByPropertyObjectTrumpMergePolicy` global, and a Combine example missing
+  `import Foundation`. All Swift blocks in `swiftui-patterns.md` and `architecture.md` now
+  compile in Swift 6 language mode
+- `troubleshooting.md` passed an `.app` path to `xctrace --attach`, which takes a process
+  name or pid
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

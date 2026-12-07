@@ -2,18 +2,7 @@
 
 ## Build Issues
 
-### "No signing certificate" error
-
-```bash
-# Check available certificates
-security find-identity -v -p codesigning
-
-# Clear derived data
-rm -rf ~/Library/Developer/Xcode/DerivedData
-
-# Reset package caches
-rm -rf ~/Library/Caches/org.swift.swiftpm
-```
+Signing errors ("No signing certificate", "Command CodeSign failed", profile issues): see [code-signing.md](code-signing.md#troubleshooting).
 
 ### "Module not found" error
 
@@ -39,19 +28,6 @@ swift package reset
 swift package resolve
 ```
 
-### "Command CodeSign failed"
-
-```bash
-# Verify certificate is valid
-security find-identity -v -p codesigning
-
-# Check certificate expiration
-security find-certificate -c "Apple Development" -p | openssl x509 -noout -dates
-
-# Re-download certificates in Xcode
-# Xcode > Preferences > Accounts > Manage Certificates
-```
-
 ## Simulator Issues
 
 ### Simulator not booting
@@ -74,7 +50,7 @@ rm -rf ~/Library/Developer/CoreSimulator/Caches
 xcrun simctl shutdown all
 
 # Then boot desired device
-xcrun simctl boot "iPhone 15"
+xcrun simctl boot "iPhone 17"
 ```
 
 ### App not installing
@@ -124,59 +100,7 @@ xcodebuild clean build -workspace MyApp.xcworkspace -scheme MyApp
 
 ## Swift Concurrency Issues
 
-### "Sendable" warnings
-
-```swift
-// For value types, ensure all properties are Sendable
-struct MyData: Sendable {
-    let id: UUID          // UUID is Sendable
-    let name: String      // String is Sendable
-}
-
-// For classes, make them final with immutable properties
-final class Config: Sendable {
-    let value: String
-    init(value: String) { self.value = value }
-}
-
-// For thread-safe mutable state, use @unchecked Sendable
-final class Cache: @unchecked Sendable {
-    private let lock = NSLock()
-    private var data: [String: Any] = [:]
-}
-```
-
-### "Main actor-isolated" errors
-
-```swift
-// Mark UI-related classes with @MainActor
-@MainActor
-class ViewModel: ObservableObject {
-    @Published var data: [Item] = []
-}
-
-// Or mark specific methods
-class Service {
-    @MainActor
-    func updateUI() { }
-}
-```
-
-### Task cancellation not working
-
-```swift
-// Check cancellation explicitly
-func fetchData() async throws -> Data {
-    try Task.checkCancellation()  // Throws if cancelled
-
-    // Or check without throwing
-    guard !Task.isCancelled else {
-        return Data()
-    }
-
-    return try await download()
-}
-```
+See [concurrency.md](concurrency.md): `Sendable` warnings (Sendable Protocol), "Main actor-isolated" errors (@MainActor), cancellation (Common Patterns), and code that runs on an unexpected actor (Swift 6.2 Isolation Settings).
 
 ## Performance Issues
 
@@ -184,7 +108,7 @@ func fetchData() async throws -> Data {
 
 ```bash
 # Profile with Instruments
-xcrun xctrace record --template 'App Launch' --launch MyApp.app
+xcrun xctrace record --template 'App Launch' --launch -- /path/to/MyApp.app
 
 # Check for main thread blocking
 # Instruments > Time Profiler
@@ -194,7 +118,7 @@ xcrun xctrace record --template 'App Launch' --launch MyApp.app
 
 ```bash
 # Check for leaks
-xcrun xctrace record --template 'Leaks' --attach MyApp.app
+xcrun xctrace record --template 'Leaks' --attach MyApp  # process name or pid; add --device <UDID> for a simulator/device
 
 # Memory graph in Xcode
 # Debug > Debug Memory Graph

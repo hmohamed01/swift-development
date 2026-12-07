@@ -1,266 +1,23 @@
 # Swift Architecture Patterns
 
 ## Table of Contents
-1. [Observable (iOS 17+)](#observable-ios-17)
-2. [ObservableObject (iOS 13+)](#observableobject-ios-13)
-3. [MVVM Pattern](#mvvm-pattern)
-4. [Navigation Patterns](#navigation-patterns)
-5. [Network Service](#network-service)
-6. [Keychain Manager](#keychain-manager)
-7. [Core Data](#core-data)
-8. [SwiftData (iOS 17+)](#swiftdata-ios-17)
-9. [Combine Integration](#combine-integration)
-10. [Project Structure](#project-structure)
+1. [Network Service](#network-service)
+2. [Keychain Manager](#keychain-manager)
+3. [Core Data](#core-data)
+4. [SwiftData (iOS 17+)](#swiftdata-ios-17)
+5. [Combine Integration](#combine-integration)
+6. [Project Structure](#project-structure)
 
----
+View models, MVVM, and navigation live in [swiftui-patterns.md](swiftui-patterns.md).
 
-## Observable (iOS 17+)
-
-```swift
-import SwiftUI
-
-@Observable
-class CounterViewModel {
-    var count = 0
-
-    func increment() {
-        count += 1
-    }
-}
-
-struct CounterView: View {
-    @State private var viewModel = CounterViewModel()
-
-    var body: some View {
-        VStack {
-            Text("Count: \(viewModel.count)")
-            Button("Increment") {
-                viewModel.increment()
-            }
-        }
-    }
-}
-```
-
----
-
-## ObservableObject (iOS 13+)
-
-```swift
-class CounterViewModel: ObservableObject {
-    @Published var count = 0
-
-    func increment() {
-        count += 1
-    }
-}
-
-struct CounterView: View {
-    @StateObject private var viewModel = CounterViewModel()
-
-    var body: some View {
-        VStack {
-            Text("Count: \(viewModel.count)")
-            Button("Increment") {
-                viewModel.increment()
-            }
-        }
-    }
-}
-```
-
-**Property Wrapper Rules:**
-- `@StateObject` - Own the view model (create it)
-- `@ObservedObject` - Receive from parent (don't own)
-- `@EnvironmentObject` - App-wide shared state
-
----
-
-## MVVM Pattern
-
-### Model
-```swift
-struct User: Codable, Identifiable {
-    let id: UUID
-    var name: String
-    var email: String
-}
-```
-
-### ViewModel
-```swift
-@MainActor
-class UserViewModel: ObservableObject {
-    @Published var user: User?
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-
-    private let networkService: NetworkService
-
-    init(networkService: NetworkService = .shared) {
-        self.networkService = networkService
-    }
-
-    func fetchUser(id: UUID) async {
-        isLoading = true
-        errorMessage = nil
-
-        do {
-            user = try await networkService.fetch(User.self, from: "/users/\(id)")
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-
-        isLoading = false
-    }
-}
-```
-
-### View
-```swift
-struct UserView: View {
-    @StateObject private var viewModel = UserViewModel()
-
-    var body: some View {
-        Group {
-            if viewModel.isLoading {
-                ProgressView()
-            } else if let user = viewModel.user {
-                Text(user.name)
-            } else if let error = viewModel.errorMessage {
-                Text(error).foregroundStyle(.red)
-            }
-        }
-        .task {
-            await viewModel.fetchUser(id: UUID())
-        }
-    }
-}
-```
-
----
-
-## Navigation Patterns
-
-### NavigationStack (iOS 16+)
-
-```swift
-import SwiftUI
-
-// Type-safe navigation with enum
-enum AppRoute: Hashable {
-    case itemDetail(Int)
-    case settings
-    case profile(User)
-}
-
-struct AppView: View {
-    @State private var navigationPath = NavigationPath()
-
-    var body: some View {
-        NavigationStack(path: $navigationPath) {
-            HomeView(path: $navigationPath)
-                .navigationDestination(for: AppRoute.self) { route in
-                    switch route {
-                    case .itemDetail(let id):
-                        ItemDetailView(id: id)
-                    case .settings:
-                        SettingsView()
-                    case .profile(let user):
-                        ProfileView(user: user)
-                    }
-                }
-        }
-    }
-}
-
-// Programmatic navigation
-struct HomeView: View {
-    @Binding var path: NavigationPath
-    
-    var body: some View {
-        List {
-            Button("Go to Settings") {
-                path.append(AppRoute.settings)
-            }
-            Button("Go to Item 42") {
-                path.append(AppRoute.itemDetail(42))
-            }
-        }
-    }
-}
-
-// Deep linking
-extension AppView {
-    func handleDeepLink(_ url: URL) {
-        // Parse URL and navigate
-        if url.pathComponents.contains("settings") {
-            navigationPath.append(AppRoute.settings)
-        }
-    }
-}
-```
-
-### Coordinator Pattern
-
-```swift
-@MainActor
-class NavigationCoordinator: ObservableObject {
-    @Published var path = NavigationPath()
-    
-    func navigate(to route: AppRoute) {
-        path.append(route)
-    }
-    
-    func pop() {
-        if !path.isEmpty {
-            path.removeLast()
-        }
-    }
-    
-    func popToRoot() {
-        path.removeLast(path.count)
-    }
-}
-
-// Usage in ViewModel
-@Observable
-class HomeViewModel {
-    private let coordinator: NavigationCoordinator
-    
-    init(coordinator: NavigationCoordinator) {
-        self.coordinator = coordinator
-    }
-    
-    func showDetail(for item: Item) {
-        coordinator.navigate(to: .itemDetail(item.id))
-    }
-}
-```
-
-### NavigationView (iOS 13-15)
-
-```swift
-struct ContentView: View {
-    var body: some View {
-        NavigationView {
-            List {
-                NavigationLink(destination: DetailView()) {
-                    Text("Item 1")
-                }
-            }
-            .navigationTitle("Items")
-        }
-    }
-}
-```
+Shared singletons must be `Sendable` (or actor-isolated) in Swift 6 mode: a `static let` of a non-Sendable type is a compile error.
 
 ---
 
 ## Network Service
 
 ```swift
-class NetworkService {
+final class NetworkService: Sendable {
     static let shared = NetworkService()
 
     private let session: URLSession
@@ -342,7 +99,7 @@ extension URLRequest {
 ```swift
 import Security
 
-class KeychainManager {
+final class KeychainManager: Sendable {
     static let shared = KeychainManager()
     private let service = Bundle.main.bundleIdentifier ?? "com.app"
 
@@ -393,7 +150,9 @@ class KeychainManager {
 ```swift
 import CoreData
 
-class PersistenceController {
+// NSPersistentContainer is not Sendable; viewContext is main-queue anyway
+@MainActor
+final class PersistenceController {
     static let shared = PersistenceController()
 
     let container: NSPersistentContainer
@@ -412,7 +171,7 @@ class PersistenceController {
         }
 
         container.viewContext.automaticallyMergesChangesFromParent = true
-        container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
     }
 
     func save() {
@@ -489,6 +248,7 @@ struct ListView: View {
 
 ```swift
 import Combine
+import Foundation
 
 class SearchViewModel: ObservableObject {
     @Published var searchText = ""

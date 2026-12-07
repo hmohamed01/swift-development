@@ -88,22 +88,25 @@ See `assets/ExportOptions/` for templates:
 
 ## Troubleshooting
 
-### "No signing certificate" error
+### "No signing certificate" / "Command CodeSign failed"
 ```bash
 # Check certificates
 security find-identity -v -p codesigning
 
+# Check certificate expiration
+security find-certificate -c "Apple Development" -p | openssl x509 -noout -dates
+
 # Clear derived data
 rm -rf ~/Library/Developer/Xcode/DerivedData
 
-# Reset package caches
-rm -rf ~/Library/Caches/org.swift.swiftpm
+# Re-download certificates: Xcode > Settings > Accounts > Manage Certificates
 ```
 
 ### Provisioning profile issues
 ```bash
-# Download fresh profiles
-xcodebuild -downloadAllPlatforms
+# Let automatic signing create/refresh profiles (needs an Xcode account, or an
+# App Store Connect API key via -authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID)
+xcodebuild -scheme MyApp -allowProvisioningUpdates build
 
 # List profile details
 security cms -D -i profile.mobileprovision | grep -A1 "ExpirationDate"

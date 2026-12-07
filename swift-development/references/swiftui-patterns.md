@@ -1,26 +1,44 @@
 # SwiftUI Patterns
 
-Quick reference for common SwiftUI patterns and architectures.
+## Contents
+1. [Observable View Model (iOS 17+)](#observable-view-model-ios-17)
+2. [ObservableObject View Model (iOS 13+)](#observableobject-view-model-ios-13)
+3. [NavigationStack (iOS 16+)](#navigationstack-ios-16)
+4. [Coordinator Pattern](#coordinator-pattern)
+5. [NavigationView (iOS 13-15)](#navigationview-ios-13-15)
 
-## Observable ViewModel (iOS 17+)
+Mark view models `@MainActor`. In Swift 6 language mode, a view's `.task` calling an async method on a non-isolated, non-Sendable view model is a data-race error. Targets using default MainActor isolation get this implicitly (see [concurrency.md](concurrency.md#swift-62-isolation-settings)).
+
+Networking, persistence, and Keychain live in [architecture.md](architecture.md).
+
+---
+
+## Observable View Model (iOS 17+)
 
 ```swift
 import SwiftUI
 
+@MainActor
 @Observable
-class ItemsViewModel {
+final class ItemsViewModel {
     var items: [Item] = []
     var isLoading = false
-    var error: String?
+    var errorMessage: String?
+
+    private let networkService: NetworkService
+
+    init(networkService: NetworkService = .shared) {
+        self.networkService = networkService
+    }
 
     func load() async {
         isLoading = true
         defer { isLoading = false }
 
         do {
-            items = try await api.fetchItems()
+            items = try await networkService.fetch([Item].self, from: "/items")
         } catch {
-            self.error = error.localizedDescription
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -38,74 +56,167 @@ struct ItemsView: View {
 }
 ```
 
-## ObservableObject (iOS 13+)
+Own an `@Observable` model with `@State`; pass it to children as a plain property, or `@Bindable` when they need bindings.
+
+---
+
+## ObservableObject View Model (iOS 13+)
 
 ```swift
-class ViewModel: ObservableObject {
-    @Published var data: [Item] = []
+struct User: Codable, Identifiable, Hashable {
+    let id: UUID
+    var name: String
+    var email: String
 }
 
-struct MyView: View {
-    @StateObject private var viewModel = ViewModel()  // Own it
-    // or
-    @ObservedObject var viewModel: ViewModel          // Passed in
-}
-```
+@MainActor
+final class UserViewModel: ObservableObject {
+    @Published var user: User?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
 
-## Navigation (iOS 16+)
+    private let networkService: NetworkService
 
-```swift
-// NavigationStack with programmatic navigation
-struct ContentView: View {
-    @State private var path = NavigationPath()
+    init(networkService: NetworkService = .shared) {
+        self.networkService = networkService
+    }
 
-    var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                NavigationLink("Item 1", value: 1)
-                NavigationLink("Item 2", value: 2)
-            }
-            .navigationDestination(for: Int.self) { id in
-                DetailView(id: id)
-            }
+    func fetchUser(id: UUID) async {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            user = try await networkService.fetch(User.self, from: "/users/\(id)")
+        } catch {
+            errorMessage = error.localizedDescription
         }
+
+        isLoading = false
     }
 }
 
-// Navigation with typed paths
-enum Route: Hashable {
-    case detail(Int)
+struct UserView: View {
+    @StateObject private var viewModel = UserViewModel()
+    let userID: UUID
+
+    var body: some View {
+        Group {
+            if viewModel.isLoading {
+                ProgressView()
+            } else if let user = viewModel.user {
+                Text(user.name)
+            } else if let error = viewModel.errorMessage {
+                Text(error).foregroundStyle(.red)
+            }
+        }
+        .task { await viewModel.fetchUser(id: userID) }
+    }
+}
+```
+
+**Property wrapper rules:**
+- `@StateObject` - Own the view model (create it)
+- `@ObservedObject` - Receive from parent (don't own)
+- `@EnvironmentObject` - App-wide shared state
+
+---
+
+## NavigationStack (iOS 16+)
+
+```swift
+enum AppRoute: Hashable {
+    case itemDetail(Int)
     case settings
+    case profile(User)  // associated values must be Hashable
 }
 
 struct AppView: View {
-    @State private var path = NavigationPath()
+    @State private var navigationPath = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: $path) {
-            HomeView()
-                .navigationDestination(for: Route.self) { route in
+        NavigationStack(path: $navigationPath) {
+            HomeView(path: $navigationPath)
+                .navigationDestination(for: AppRoute.self) { route in
                     switch route {
-                    case .detail(let id):
-                        DetailView(id: id)
+                    case .itemDetail(let id):
+                        ItemDetailView(id: id)
                     case .settings:
                         SettingsView()
+                    case .profile(let user):
+                        ProfileView(user: user)
                     }
                 }
+        }
+        .onOpenURL { url in
+            if url.pathComponents.contains("settings") {
+                navigationPath.append(AppRoute.settings)
+            }
         }
     }
 }
 
-// Programmatic navigation
-Button("Go to Detail") {
-    path.append(Route.detail(42))
+struct HomeView: View {
+    @Binding var path: NavigationPath
+
+    var body: some View {
+        List {
+            // Declarative: pushes the value; the matching navigationDestination renders it
+            NavigationLink("Item 42", value: AppRoute.itemDetail(42))
+
+            // Programmatic
+            Button("Go to Settings") {
+                path.append(AppRoute.settings)
+            }
+        }
+    }
 }
 ```
 
-## Navigation (iOS 13-15)
+---
+
+## Coordinator Pattern
 
 ```swift
-// NavigationView with NavigationLink
+@MainActor
+final class NavigationCoordinator: ObservableObject {
+    @Published var path = NavigationPath()
+
+    func navigate(to route: AppRoute) {
+        path.append(route)
+    }
+
+    func pop() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+
+    func popToRoot() {
+        path.removeLast(path.count)
+    }
+}
+
+// The coordinator is @MainActor, so view models that call it must be too
+@MainActor
+@Observable
+final class HomeViewModel {
+    private let coordinator: NavigationCoordinator
+
+    init(coordinator: NavigationCoordinator) {
+        self.coordinator = coordinator
+    }
+
+    func showDetail(itemID: Int) {
+        coordinator.navigate(to: .itemDetail(itemID))
+    }
+}
+```
+
+---
+
+## NavigationView (iOS 13-15)
+
+```swift
 struct ContentView: View {
     var body: some View {
         NavigationView {

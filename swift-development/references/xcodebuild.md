@@ -20,9 +20,12 @@ xcodebuild -project MyApp.xcodeproj -scheme MyApp -configuration Release build
 
 ### iOS Simulator
 ```bash
--destination 'platform=iOS Simulator,name=iPhone 15'
--destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.2'
+-destination 'platform=iOS Simulator,name=iPhone 17'
+-destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.2'
+-destination 'platform=iOS Simulator,id=DEVICE_UDID'
 ```
+
+The name must exist on the machine (`xcrun simctl list devices available`). Use `OS=` or `id=` when a name exists in several runtimes.
 
 ### iOS Device
 ```bash
@@ -85,7 +88,7 @@ xcodebuild -workspace MyApp.xcworkspace \
 xcodebuild test \
     -workspace MyApp.xcworkspace \
     -scheme MyApp \
-    -destination 'platform=iOS Simulator,name=iPhone 15'
+    -destination 'platform=iOS Simulator,name=iPhone 17'
 
 # Specific test class
 xcodebuild test \
@@ -148,6 +151,7 @@ xcrun altool --help
 
 | Flag | Description |
 |------|-------------|
+| `-quiet` | Only warnings and errors (hides which tests failed; see SKILL.md for a test filter) |
 | `-v` | Verbose output |
 | `-configuration Debug/Release` | Build configuration |
 | `-allowProvisioningUpdates` | Auto-manage signing |

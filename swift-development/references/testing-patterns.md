@@ -36,7 +36,7 @@ import Testing
 
 @Suite("Feature Tests")
 struct FeatureTests {
-    let service = MyService()  // Shared across tests in suite
+    let service = MyService()  // Fresh instance per test: each @Test runs on its own suite instance
 
     @Test("Basic calculation")
     func basicCalc() {
@@ -92,3 +92,23 @@ extension Tag {
     @Tag static var integration: Self
 }
 ```
+
+## Documentation Sources
+
+Fetch these with WebFetch for details on `@Test`, `#expect`, `#require`, traits, or parameterized tests.
+
+DocC articles, under `https://raw.githubusercontent.com/apple/swift-testing/main/Sources/Testing/Testing.docc/`:
+
+| Topic | Path |
+|-------|------|
+| Defining, organizing | `DefiningTests.md`, `OrganizingTests.md` |
+| Expectations, errors | `Expectations.md`, `testing-for-errors-in-swift-code.md` |
+| Parameterized | `ParameterizedTesting.md` |
+| Traits | `Traits.md`, `Traits/Trait.md` |
+| Tags, comments, bugs | `AddingTags.md`, `AddingComments.md`, `AssociatingBugs.md`, `BugIdentifiers.md` |
+| Enabling, time limits, parallelism | `EnablingAndDisabling.md`, `LimitingExecutionTime.md`, `Parallelization.md` |
+| Async code | `testing-asynchronous-code.md` |
+| Attachments, exit tests, known issues | `Attachments.md`, `exit-testing.md`, `known-issues.md` |
+| Migrating from XCTest | `MigratingFromXCTest.md` |
+
+Repository docs, under `https://raw.githubusercontent.com/apple/swift-testing/main/`: `README.md`, `Documentation/Vision.md`, `Documentation/CommandlineDebugging.md`, `Documentation/EnvironmentVariables.md`

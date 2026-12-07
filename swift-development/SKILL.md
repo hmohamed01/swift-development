@@ -19,254 +19,107 @@ description: >
 - Xcode Command Line Tools: `xcode-select --install`
 - Verify: `xcodebuild -version` and `swift --version`
 
-## Quick Start
+## Keep xcodebuild Output Small
 
-### New Swift Package
+Raw `xcodebuild` output is mostly compiler invocations: one failing test in a two-test package prints ~60 KB. Filter it so errors stay visible without flooding context:
+
+- **build / archive**: add `-quiet`. Warnings and errors still print with `file:line`.
+- **test**: `-quiet` hides which tests failed, so filter instead:
 
 ```bash
-# Use the included script for full setup
-./scripts/new_package.sh MyLibrary --type library --ios --macos
-
-# Or manually
-swift package init --type library --name MyLibrary
+set -o pipefail
+xcodebuild test ... 2>&1 | grep -E '✘|error:|\*\* (TEST|BUILD) '
 ```
 
-### Build and Test
+This keeps Swift Testing `✘` issues, XCTest and compiler `error:` lines, and the final result. If it reports `** TEST FAILED **` with no matching lines (e.g., a crash), rerun with `-resultBundlePath R.xcresult` and read `xcrun xcresulttool get test-results summary --path R.xcresult --compact`.
+
+## Xcode Projects
+
+Simulator names depend on the Xcode version and installed runtimes, so a hardcoded name like `iPhone 15` fails where that device doesn't exist. List devices first and use one that exists:
 
 ```bash
-# SPM packages
-swift build
-swift test
-
-# Xcode projects
-xcodebuild -workspace App.xcworkspace -scheme App \
-    -destination 'platform=iOS Simulator,name=iPhone 15' build
-
-# Use included script for common options
-./scripts/run_tests.sh --parallel --coverage
+xcrun simctl list devices available | grep -E 'iPhone|iPad'
+DEST='platform=iOS Simulator,name=<device from list>'
 ```
 
-### Format and Lint
-
 ```bash
-# Use included script
-./scripts/format_and_lint.sh Sources/
+# Build (-project App.xcodeproj when there is no workspace)
+xcodebuild -workspace App.xcworkspace -scheme App -destination "$DEST" \
+    -derivedDataPath build -quiet build
 
-# Check mode (CI)
-./scripts/format_and_lint.sh --check
-```
+# Test all, or one: -only-testing:AppTests/MyTestClass/testMethod
+set -o pipefail
+xcodebuild test -workspace App.xcworkspace -scheme App -destination "$DEST" \
+    -enableCodeCoverage YES -resultBundlePath ./TestResults.xcresult 2>&1 \
+    | grep -E '✘|error:|\*\* (TEST|BUILD) '
 
-### Simulator Management
-
-```bash
-# Use included script
-./scripts/simulator.sh list
-./scripts/simulator.sh boot "iPhone 15"
-./scripts/simulator.sh screenshot
-./scripts/simulator.sh dark
-```
-
----
-
-## Core Workflows
-
-### Building iOS Apps
-
-```bash
-# Debug build for simulator
-xcodebuild -workspace App.xcworkspace -scheme App \
-    -destination 'platform=iOS Simulator,name=iPhone 15' \
-    build
-
-# Release archive
-xcodebuild archive \
-    -workspace App.xcworkspace -scheme App \
-    -archivePath ./build/App.xcarchive \
-    -configuration Release
-
-# Export IPA (use templates from assets/ExportOptions/)
-xcodebuild -exportArchive \
-    -archivePath ./build/App.xcarchive \
-    -exportPath ./build/export \
-    -exportOptionsPlist assets/ExportOptions/app-store.plist
-```
-
-### Testing
-
-```bash
-# All tests
-xcodebuild test -workspace App.xcworkspace -scheme App \
-    -destination 'platform=iOS Simulator,name=iPhone 15'
-
-# Specific test
-xcodebuild test -only-testing:AppTests/MyTestClass/testMethod
-
-# With coverage
-xcodebuild test -enableCodeCoverage YES \
-    -resultBundlePath ./TestResults.xcresult
-```
-
-### App Installation
-
-```bash
-# Install on booted simulator
-xcrun simctl install booted ./Build/Products/Debug-iphonesimulator/App.app
-
-# Launch
+# Install and launch (path follows -derivedDataPath build)
+xcrun simctl boot "<device>"
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/App.app
 xcrun simctl launch booted com.company.app
+
+# Archive and export (templates in assets/ExportOptions/)
+xcodebuild archive -workspace App.xcworkspace -scheme App -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath ./build/App.xcarchive -quiet
+xcodebuild -exportArchive -archivePath ./build/App.xcarchive \
+    -exportPath ./build/export -exportOptionsPlist assets/ExportOptions/app-store.plist
 ```
-
----
-
-## Official Documentation
-
-### Reference Links (for humans)
-
-These are Apple's official documentation links for manual browsing:
-
-| Resource | URL |
-|----------|-----|
-| Swift Documentation | https://developer.apple.com/documentation/swift |
-| SwiftUI | https://developer.apple.com/documentation/swiftui |
-| Swift Concurrency | https://developer.apple.com/documentation/swift/concurrency |
-| Swift Testing | https://developer.apple.com/documentation/testing |
-
-> **Note**: Apple's documentation sites are JavaScript SPAs and cannot be fetched programmatically with WebFetch. Use GitHub-based sources below instead.
-
-### WebFetch-Compatible Sources (Raw GitHub URLs)
-
-Always use `raw.githubusercontent.com` URLs — regular `github.com` URLs return garbled HTML/JSON.
-
-Base URL prefix: `https://raw.githubusercontent.com/apple`
-
-**Swift Testing** (`/swift-testing/main/`):
-
-| Resource | Path |
-|----------|------|
-| README | `README.md` |
-| Defining Tests | `Sources/Testing/Testing.docc/DefiningTests.md` |
-| Organizing Tests | `Sources/Testing/Testing.docc/OrganizingTests.md` |
-| Expectations | `Sources/Testing/Testing.docc/Expectations.md` |
-| Parameterized Testing | `Sources/Testing/Testing.docc/ParameterizedTesting.md` |
-| Traits Overview | `Sources/Testing/Testing.docc/Traits.md` |
-| Trait Reference | `Sources/Testing/Testing.docc/Traits/Trait.md` |
-| Adding Tags | `Sources/Testing/Testing.docc/AddingTags.md` |
-| Adding Comments | `Sources/Testing/Testing.docc/AddingComments.md` |
-| Associating Bugs | `Sources/Testing/Testing.docc/AssociatingBugs.md` |
-| Bug Identifiers | `Sources/Testing/Testing.docc/BugIdentifiers.md` |
-| Attachments | `Sources/Testing/Testing.docc/Attachments.md` |
-| Enabling/Disabling Tests | `Sources/Testing/Testing.docc/EnablingAndDisabling.md` |
-| Limiting Execution Time | `Sources/Testing/Testing.docc/LimitingExecutionTime.md` |
-| Parallelization | `Sources/Testing/Testing.docc/Parallelization.md` |
-| Exit Testing | `Sources/Testing/Testing.docc/exit-testing.md` |
-| Known Issues | `Sources/Testing/Testing.docc/known-issues.md` |
-| Testing Async Code | `Sources/Testing/Testing.docc/testing-asynchronous-code.md` |
-| Testing for Errors | `Sources/Testing/Testing.docc/testing-for-errors-in-swift-code.md` |
-| Migrating from XCTest | `Sources/Testing/Testing.docc/MigratingFromXCTest.md` |
-| Vision & Design | `Documentation/Vision.md` |
-| CLI Debugging | `Documentation/CommandlineDebugging.md` |
-| Environment Variables | `Documentation/EnvironmentVariables.md` |
-
-**Other Swift Packages**:
-
-| Resource | Full Raw URL |
-|----------|-------------|
-| Swift Async Algorithms | `https://raw.githubusercontent.com/apple/swift-async-algorithms/main/README.md` |
-| Swift Collections | `https://raw.githubusercontent.com/apple/swift-collections/main/README.md` |
-
-**For Swift Evolution proposals**, construct the raw URL from the proposal number:
-`https://raw.githubusercontent.com/apple/swift-evolution/main/proposals/NNNN-proposal-name.md`
-
-Example: `https://raw.githubusercontent.com/apple/swift-evolution/main/proposals/0409-access-level-on-imports.md`
-
-**For directory discovery** (finding proposal numbers, doc file names): use `WebSearch` instead of `WebFetch` — directory listings on GitHub are not parseable.
-
-### When to Fetch Documentation
-
-Use `WebFetch` with raw GitHub URLs in these situations:
-
-1. **Swift Testing**: When you need details on `@Test`, `#expect`, `#require`, traits, or parameterized tests
-2. **Swift Evolution**: When checking accepted proposals for new language features
-3. **Framework Details**: When implementing features from Apple's open-source Swift packages
-4. **Uncertainty**: When you're unsure about current API patterns or best practices
-
-**URL conversion rule**: Replace `github.com/{owner}/{repo}/blob/{branch}/` with `raw.githubusercontent.com/{owner}/{repo}/{branch}/`
-
-**Fallback**: If `WebFetch` fails on a raw URL, use `WebSearch` with the query `site:github.com/apple {topic}` to discover the correct file path, then construct the raw URL.
-
-**Example prompt for WebFetch**: "Extract the main features, macros, and usage examples from this documentation"
-
----
-
-## Reference Files
-
-Detailed documentation for specific topics:
-
-| Topic | File |
-|-------|------|
-| SwiftUI patterns | [references/swiftui-patterns.md](references/swiftui-patterns.md) |
-| Testing patterns | [references/testing-patterns.md](references/testing-patterns.md) |
-| Swift 6 concurrency | [references/concurrency.md](references/concurrency.md) |
-| Architecture patterns | [references/architecture.md](references/architecture.md) |
-| Best practices | [references/best-practices.md](references/best-practices.md) |
-| Swift Package Manager | [references/spm.md](references/spm.md) |
-| xcodebuild commands | [references/xcodebuild.md](references/xcodebuild.md) |
-| Simulator control | [references/simctl.md](references/simctl.md) |
-| Code signing | [references/code-signing.md](references/code-signing.md) |
-| CI/CD setup | [references/cicd.md](references/cicd.md) |
-| Troubleshooting | [references/troubleshooting.md](references/troubleshooting.md) |
-
----
-
-## Included Scripts
-
-| Script | Purpose |
-|--------|---------|
-| `scripts/new_package.sh` | Create new Swift package with config files |
-| `scripts/run_tests.sh` | Run tests with common options |
-| `scripts/format_and_lint.sh` | Format and lint Swift code |
-| `scripts/simulator.sh` | Quick simulator management |
-
----
-
-## Asset Templates
-
-| Asset | Purpose |
-|-------|---------|
-| `assets/Package.swift.template` | Swift package template |
-| `assets/.swiftformat` | SwiftFormat configuration |
-| `assets/.swiftlint.yml` | SwiftLint configuration |
-| `assets/ExportOptions/` | Archive export plist templates |
-
----
 
 ## Quick Reference
 
-### Essential Commands
-
 | Task | Command |
 |------|---------|
-| Build package | `swift build` |
-| Build release | `swift build -c release` |
-| Run tests | `swift test` |
+| Build package | `swift build` (`-c release` for release) |
+| Run package tests | `swift test` (`--filter <pattern>`, `--parallel`) |
 | Update deps | `swift package update` |
-| List simulators | `xcrun simctl list devices` |
-| Boot simulator | `xcrun simctl boot "iPhone 15"` |
+| List schemes | `xcodebuild -list` |
+| List simulators | `xcrun simctl list devices available` |
+| Boot simulator | `xcrun simctl boot "<device>"` |
 | Install app | `xcrun simctl install booted ./App.app` |
 | Format code | `swiftformat .` |
 | Lint code | `swiftlint` |
+| macOS destination | `-destination 'platform=macOS'` |
+| Any iOS device (archives) | `-destination 'generic/platform=iOS'` |
 
-### Common Destinations
+## Bundled Resources
 
-```bash
-# iOS Simulator
--destination 'platform=iOS Simulator,name=iPhone 15'
+Paths are relative to this skill's base directory.
 
-# macOS
--destination 'platform=macOS'
+| Resource | Use |
+|----------|-----|
+| `scripts/new_package.sh <Name>` | New Swift package with config files. Flags: `--type` (library, executable, empty), `--ios`, `--macos`, `--swift-version` (5.10, 6.0) |
+| `scripts/run_tests.sh` | SPM tests, or xcodebuild with `--xcode`. Flags: `--coverage`, `--parallel`, `--filter <test>`, `--scheme`, `--workspace`, `--destination` (default: booted iOS simulator, else an iPhone on the newest runtime) |
+| `scripts/format_and_lint.sh [path]` | SwiftFormat + SwiftLint; `--check` for CI |
+| `scripts/simulator.sh <command>` | Commands: `list`, `boot <name>`, `install <app>`, `launch <bundle-id>`, `screenshot`, `dark`, `light` |
+| `assets/Package.swift.template` | Swift package template |
+| `assets/.swiftformat`, `assets/.swiftlint.yml` | Formatter and linter config |
+| `assets/ExportOptions/{app-store,ad-hoc,development}.plist` | Archive export options |
 
-# Generic iOS (for archives)
--destination 'generic/platform=iOS'
-```
+## Reference Files
 
----
+Load only the file that covers the task:
+
+| File | Covers |
+|------|--------|
+| [swiftui-patterns.md](references/swiftui-patterns.md) | `@Observable` and `ObservableObject` view models, MVVM, NavigationStack, coordinator |
+| [architecture.md](references/architecture.md) | Networking, Keychain, Core Data, SwiftData, Combine, project layout |
+| [concurrency.md](references/concurrency.md) | Swift 6 mode, Sendable, actors, `@MainActor`, Swift 6.2 isolation settings |
+| [testing-patterns.md](references/testing-patterns.md) | XCTest, Swift Testing, Swift Testing doc URLs |
+| [spm.md](references/spm.md) | Package.swift, dependencies, SPM commands |
+| [xcodebuild.md](references/xcodebuild.md) | Destinations, test selection, archive, flags |
+| [simctl.md](references/simctl.md) | Simulator lifecycle, apps, push, permissions, status bar |
+| [code-signing.md](references/code-signing.md) | Identities, profiles, CI keychain, signing errors |
+| [cicd.md](references/cicd.md) | GitHub Actions, coverage reports, Fastlane, pre-commit hooks |
+| [troubleshooting.md](references/troubleshooting.md) | Build, package, simulator, Xcode, and performance problems |
+| [best-practices.md](references/best-practices.md) | DO/DON'T checklist |
+
+## Fetching Documentation
+
+Fetch rather than guess when unsure of a current API (Swift Testing traits, recent Swift Evolution features).
+
+- `developer.apple.com` pages are JavaScript SPAs that WebFetch cannot read. Fetch Apple's open-source sources instead.
+- Always use `raw.githubusercontent.com`; `github.com` URLs return garbled HTML/JSON. Convert `github.com/{owner}/{repo}/blob/{branch}/` to `raw.githubusercontent.com/{owner}/{repo}/{branch}/`.
+- Swift Evolution: `https://raw.githubusercontent.com/apple/swift-evolution/main/proposals/NNNN-proposal-name.md`
+- Swift Testing doc paths: [testing-patterns.md](references/testing-patterns.md#documentation-sources)
+- Other Apple packages: `https://raw.githubusercontent.com/apple/{repo}/main/README.md` (e.g., `swift-async-algorithms`, `swift-collections`)
+- Unknown path, directory listing, or failed fetch: `WebSearch` for `site:github.com/apple {topic}`, then build the raw URL.

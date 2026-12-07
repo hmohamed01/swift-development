@@ -2,6 +2,8 @@
 
 ## GitHub Actions
 
+GitHub-hosted runners carry one Xcode major per image: `xcode-27` (macOS 27, Xcode 27.0–27.2, default 27.1) and `macos-26`/`macos-latest` (Xcode 26.x). Installed Xcode paths and simulator names are listed in `images/macos/<image>-Readme.md` of [actions/runner-images](https://github.com/actions/runner-images); check them before changing versions.
+
 ### Basic Build and Test
 
 ```yaml
@@ -15,13 +17,19 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: xcode-27
+    defaults:
+      run:
+        # An explicit bash shell adds -o pipefail; the implicit default does not,
+        # so a failing xcodebuild piped into xcbeautify would pass the step
+        shell: bash
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+        # Pin explicitly: the image default (27.1) lags the newest installed release
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Show versions
         run: |
@@ -39,20 +47,20 @@ jobs:
           xcodebuild build \
             -workspace MyApp.xcworkspace \
             -scheme MyApp \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
-            | xcpretty
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            | xcbeautify
 
       - name: Test
         run: |
           xcodebuild test \
             -workspace MyApp.xcworkspace \
             -scheme MyApp \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
             -resultBundlePath TestResults.xcresult \
-            | xcpretty
+            | xcbeautify
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-results
@@ -68,10 +76,13 @@ on: [push, pull_request]
 
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: xcode-27
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Build
         run: swift build -v
@@ -82,16 +93,22 @@ jobs:
 
 ### Matrix Build (Multiple Xcode Versions)
 
+Each Xcode major needs its own runner image, so pair the runner label with the version:
+
 ```yaml
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
-        xcode: ['15.2', '15.4', '16.0']
+        include:
+          - runner: macos-26
+            xcode: '26.6'
+          - runner: xcode-27
+            xcode: '27.2'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode ${{ matrix.xcode }}
         run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
@@ -154,18 +171,7 @@ echo "Build complete!"
 
 ## Code Coverage
 
-### Generate Coverage
-
-```bash
-xcodebuild test \
-    -workspace MyApp.xcworkspace \
-    -scheme MyApp \
-    -destination 'platform=iOS Simulator,name=iPhone 15' \
-    -enableCodeCoverage YES \
-    -resultBundlePath TestResults.xcresult
-```
-
-### Extract Coverage Report
+Run tests with `-enableCodeCoverage YES -resultBundlePath TestResults.xcresult`, then:
 
 ```bash
 xcrun xccov view --report TestResults.xcresult
@@ -185,7 +191,7 @@ platform :ios do
     run_tests(
       workspace: "MyApp.xcworkspace",
       scheme: "MyApp",
-      devices: ["iPhone 15"]
+      devices: ["iPhone 18 Pro"]
     )
   end
 

@@ -21,9 +21,11 @@ xcrun simctl list devices --json
 
 ## Managing Simulators
 
+Device names and runtime IDs depend on the installed Xcode and runtimes. Take them from `xcrun simctl list devices available`, `list devicetypes`, and `list runtimes` rather than assuming the examples below exist.
+
 ```bash
 # Boot simulator
-xcrun simctl boot "iPhone 15"
+xcrun simctl boot "iPhone 17"
 xcrun simctl boot DEVICE_UDID
 
 # Open Simulator app with device
@@ -31,7 +33,7 @@ open -a Simulator --args -CurrentDeviceUDID DEVICE_UDID
 
 # Shutdown
 xcrun simctl shutdown booted
-xcrun simctl shutdown "iPhone 15"
+xcrun simctl shutdown "iPhone 17"
 xcrun simctl shutdown all
 
 # Erase (factory reset)
@@ -40,11 +42,11 @@ xcrun simctl erase all
 
 # Create new simulator
 xcrun simctl create "My iPhone" \
-    com.apple.CoreSimulator.SimDeviceType.iPhone-15 \
-    com.apple.CoreSimulator.SimRuntime.iOS-17-0
+    com.apple.CoreSimulator.SimDeviceType.iPhone-17 \
+    com.apple.CoreSimulator.SimRuntime.iOS-26-2
 
 # Clone simulator
-xcrun simctl clone "iPhone 15" "iPhone 15 Clone"
+xcrun simctl clone "iPhone 17" "iPhone 17 Clone"
 
 # Delete simulator
 xcrun simctl delete "My iPhone"
@@ -156,11 +158,11 @@ xcrun simctl ui booted appearance light
 ## Clipboard
 
 ```bash
-# Paste to simulator
-echo "text to paste" | xcrun simctl pbpaste booted
+# Copy stdin onto the simulator pasteboard
+echo "text to paste" | xcrun simctl pbcopy booted
 
-# Copy from simulator
-xcrun simctl pbcopy booted
+# Print the simulator pasteboard
+xcrun simctl pbpaste booted
 ```
 
 ## Quick Reference
@@ -168,7 +170,7 @@ xcrun simctl pbcopy booted
 | Task | Command |
 |------|---------|
 | List devices | `xcrun simctl list devices` |
-| Boot iPhone 15 | `xcrun simctl boot "iPhone 15"` |
+| Boot simulator | `xcrun simctl boot "<device>"` |
 | Shutdown all | `xcrun simctl shutdown all` |
 | Install app | `xcrun simctl install booted ./App.app` |
 | Launch app | `xcrun simctl launch booted com.app.id` |

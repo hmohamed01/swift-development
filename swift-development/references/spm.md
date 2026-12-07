@@ -125,7 +125,7 @@ SPM packages for iOS require xcodebuild:
 ```bash
 # Build for iOS Simulator
 xcodebuild -scheme MyScheme \
-    -destination 'platform=iOS Simulator,name=iPhone 15' \
+    -destination 'platform=iOS Simulator,name=iPhone 17' \
     build
 
 # Build for iOS device

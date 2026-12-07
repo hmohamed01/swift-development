@@ -11,8 +11,9 @@ let package = Package(name: "MyPackage", ...)
 ### Xcode Build Settings
 ```
 SWIFT_VERSION = 6.0
-SWIFT_STRICT_CONCURRENCY = complete
 ```
+
+Swift 6 mode always checks concurrency fully. To preview the errors while still in Swift 5 mode, set `SWIFT_STRICT_CONCURRENCY = complete` instead.
 
 ## Sendable Protocol
 
@@ -153,19 +154,24 @@ func processItems(_ items: [Item]) async throws -> [Result] {
 }
 ```
 
-## Swift 6.2 Features
+## Swift 6.2 Isolation Settings
+
+Swift 6.2 adds two opt-in settings that change where code runs. The compiler leaves both off, but new Xcode 26 app projects turn both on. Check the target's settings before assuming either behavior:
+
+| Setting | Xcode build setting | Package.swift `swiftSettings` | Effect |
+|---------|---------------------|-------------------------------|--------|
+| Default MainActor isolation | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` | `.defaultIsolation(MainActor.self)` (tools 6.2) | Unannotated declarations in the module are `@MainActor`; mark background code `nonisolated` |
+| Approachable concurrency | `SWIFT_APPROACHABLE_CONCURRENCY = YES` | `.enableUpcomingFeature("NonisolatedNonsendingByDefault")` | `nonisolated async` functions run on the caller's actor instead of the global executor |
 
 ### @concurrent
 ```swift
-// Explicitly runs on global executor (off caller's actor)
+// Always runs on the global executor, off the caller's actor.
+// Use it for CPU-heavy work when approachable concurrency is on.
 @concurrent
-func heavyComputation() async -> Result {
+nonisolated func heavyComputation() async -> Summary {
     // Background execution
 }
 ```
-
-### Default Behavior Change
-In Swift 6.2, `nonisolated async` functions run on caller's actor by default. Use `@concurrent` when background execution is needed.
 
 ## Common Patterns
 

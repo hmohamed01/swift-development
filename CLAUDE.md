@@ -13,7 +13,7 @@ This is a **Claude Code skill** (`swift-development`) that provides comprehensiv
 ├── swift-development/        # The skill folder (users copy this to their skills directory)
 │   ├── SKILL.md              # Main skill definition (quick patterns, workflows)
 │   ├── references/           # Deep-dive documentation
-│   │   ├── architecture.md   # MVVM, Observable, Core Data, SwiftData patterns
+│   │   ├── architecture.md   # Networking, Keychain, Core Data, SwiftData, Combine
 │   │   ├── spm.md            # Swift Package Manager
 │   │   ├── xcodebuild.md     # Build commands
 │   │   ├── simctl.md         # Simulator control
@@ -21,7 +21,7 @@ This is a **Claude Code skill** (`swift-development`) that provides comprehensiv
 │   │   ├── concurrency.md    # Swift 6 async/await, actors, Sendable
 │   │   ├── cicd.md           # CI/CD setup
 │   │   ├── troubleshooting.md
-│   │   ├── swiftui-patterns.md   # Observable, navigation
+│   │   ├── swiftui-patterns.md   # View models (Observable, ObservableObject), MVVM, navigation
 │   │   ├── testing-patterns.md   # XCTest, Swift Testing
 │   │   └── best-practices.md     # DO/DON'T guidelines
 │   ├── scripts/              # Helper shell scripts
